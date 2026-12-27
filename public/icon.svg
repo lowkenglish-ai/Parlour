@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Parlour">
+  <defs>
+    <linearGradient id="parlour-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A4C26" />
+      <stop offset="55%" stop-color="#003E1C" />
+      <stop offset="100%" stop-color="#002B13" />
+    </linearGradient>
+    <linearGradient id="parlour-mint" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D7F9DD" />
+      <stop offset="100%" stop-color="#99D4A4" />
+    </linearGradient>
+  </defs>
+
+  <!-- Botanical rounded square tile -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#parlour-bg)" />
+  <rect
+    x="26"
+    y="26"
+    width="460"
+    height="460"
+    rx="102"
+    fill="none"
+    stroke="#B5F1BF"
+    stroke-opacity="0.16"
+    stroke-width="3"
+  />
+
+  <!-- Editorial P monogram + phonetic resonance arcs -->
+  <g transform="translate(-24, -6)">
+    <!-- Vertical stem of P with subtle editorial serifs -->
+    <path
+      d="M148 134 H248 C306 134 344 166 344 218 C344 270 306 302 248 302 H204 V378 H222 C228 378 232 382 232 388 C232 394 228 398 222 398 H134 C128 398 124 394 124 388 C124 382 128 378 134 378 H152 V154 H134 C128 154 124 150 124 144 C124 138 128 134 134 134 Z M204 176 V260 H245 C276 260 294 244 294 218 C294 192 276 176 245 176 Z"
+      fill="#F8FAF7"
+      fill-rule="evenodd"
+    />
+
+    <!-- Acoustic / phonetic voice waves radiating from the P bowl -->
+    <path
+      d="M362 174 C381 190 391 206 391 224 C391 242 381 258 362 274"
+      fill="none"
+      stroke="url(#parlour-mint)"
+      stroke-width="18"
+      stroke-linecap="round"
+    />
+    <path
+      d="M396 144 C424 168 438 195 438 224 C438 253 424 280 396 304"
+      fill="none"
+      stroke="url(#parlour-mint)"
+      stroke-opacity="0.68"
+      stroke-width="16"
+      stroke-linecap="round"
+    />
+
+    <!-- Phonetic stress dot accent -->
+    <circle cx="292" cy="378" r="14" fill="#B5F1BF" />
+  </g>
+</svg>

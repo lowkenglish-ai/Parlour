@@ -1,0 +1,437 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-editorial: "Newsreader", "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-stitch-sans: "Geologica", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-stitch-mono: "DM Mono", "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root {
+  --diagram-surface: #ffffff;
+  --diagram-cavity: #fbfbf9;
+  --diagram-nasal: #f4f3ee;
+  --diagram-nasal-active: #ebf5ee;
+  --diagram-nasal-stroke: #dedad0;
+  --diagram-nasal-stroke-active: #8ec19e;
+  --diagram-stroke: #3b3934;
+  --diagram-velum: #f4e3dc;
+  --diagram-tooth: #ffffff;
+  --diagram-tooth-stroke: #57544d;
+  --diagram-tongue: #f3c8b6;
+  --diagram-tongue-stroke: #9a4319;
+  --diagram-glide-start: #7a3312;
+  --diagram-accent: #0e4b2b;
+  --diagram-focus-halo: #b5f1bf;
+  --diagram-focus-ring: #ffffff;
+  --diagram-voiced-bg: #ebf5ee;
+  --diagram-unvoiced-bg: #f4f3ee;
+  --diagram-unvoiced-stroke: #9e9a90;
+  --diagram-label-muted: #7b776d;
+  --diagram-tongue-label: #7a3312;
+}
+
+html.dark {
+  color-scheme: dark;
+  --diagram-surface: #121a16;
+  --diagram-cavity: #17211c;
+  --diagram-nasal: #1d2822;
+  --diagram-nasal-active: #1a3324;
+  --diagram-nasal-stroke: #2f3e35;
+  --diagram-nasal-stroke-active: #57b579;
+  --diagram-stroke: #b5c3ba;
+  --diagram-velum: #4a352e;
+  --diagram-tooth: #dce5df;
+  --diagram-tooth-stroke: #86968c;
+  --diagram-tongue: #944d38;
+  --diagram-tongue-stroke: #ea9f80;
+  --diagram-glide-start: #f0b095;
+  --diagram-accent: #7dd69a;
+  --diagram-focus-halo: #47a86a;
+  --diagram-focus-ring: #121a16;
+  --diagram-voiced-bg: #1a3324;
+  --diagram-unvoiced-bg: #1e2822;
+  --diagram-unvoiced-stroke: #7a8a80;
+  --diagram-label-muted: #93a398;
+  --diagram-tongue-label: #f4c6b0;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #191c1b;
+    background-color: #f8faf7;
+  }
+
+  html.dark {
+    color: #e8efea;
+    background-color: #0e1311;
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-editorial {
+    font-family: var(--font-editorial);
+    text-wrap: balance;
+  }
+
+  .font-stitch {
+    font-family: var(--font-stitch-sans);
+  }
+
+  .font-stitch-mono {
+    font-family: var(--font-stitch-mono);
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #003e1c;
+    outline-offset: 2px;
+  }
+
+  html.dark :focus-visible {
+    outline-color: #7dd69a;
+  }
+}
+
+/* ==========================================================================
+   Nocturnal Botanical Theme (optimized for low-glare night study sessions)
+   Warm obsidian-moss surfaces, soft parchment ink, luminous sage accents.
+   ========================================================================== */
+html.dark {
+  /* Primary Canvas & Elevated Surfaces */
+  & .bg-\[\#F8FAF7\],
+  & .bg-\[\#F7F8FA\],
+  & .bg-\[\#FAF9F6\] {
+    background-color: #0e1311;
+  }
+
+  & .bg-white {
+    background-color: #161d19;
+  }
+
+  & .bg-\[\#FFFFFF\]\/95 {
+    background-color: rgba(16, 22, 19, 0.92);
+  }
+
+  /* Secondary / Recessed Surfaces */
+  & .bg-\[\#F2F4F1\],
+  & .bg-\[\#F4F3EE\] {
+    background-color: #1c2520;
+  }
+
+  & .bg-\[\#F2F4F1\]\/70,
+  & .bg-\[\#F2F4F1\]\/60 {
+    background-color: rgba(28, 37, 32, 0.85);
+  }
+
+  & .bg-\[\#ECEEEB\],
+  & .bg-\[\#E7E9E6\],
+  & .bg-\[\#E7ECE6\],
+  & .bg-\[\#DCE5DA\] {
+    background-color: #232e28;
+  }
+
+  & .bg-\[\#C0C9BE\]\/70 {
+    background-color: rgba(74, 96, 83, 0.65);
+  }
+
+  & .bg-\[\#ECEEEB\]\/75 {
+    background-color: rgba(35, 46, 40, 0.85);
+  }
+
+  & .bg-\[\#EBF5EE\],
+  & .bg-\[\#DCECE2\] {
+    background-color: #182b20;
+  }
+
+  /* Warm Amber Coaching Callouts (candlelit espresso-amber) */
+  & .bg-\[\#FFEDE3\],
+  & .bg-\[\#FDF0E7\] {
+    background-color: #2a2018;
+  }
+
+  /* Semantic Alerts / Errors */
+  & .bg-\[\#FEF2F2\],
+  & .bg-\[\#FFDAD6\],
+  & .bg-\[\#FFC9C4\] {
+    background-color: #331b1c;
+  }
+
+  & .bg-\[\#FFDAD6\]\/40 {
+    background-color: rgba(186, 26, 26, 0.16);
+  }
+
+  /* Forest Primary Fills (lifted for nocturnal contrast against #161D19 cards) */
+  & .bg-\[\#003E1C\],
+  & .bg-\[\#0E4B2B\],
+  & .bg-\[\#09361F\],
+  & .bg-\[\#194A2A\] {
+    background-color: #215e38;
+  }
+
+  & .bg-\[\#1E5631\] {
+    background-color: #25683f;
+  }
+
+  /* Hover Surface States */
+  & .hover\:bg-\[\#F2F4F1\]:hover,
+  & .hover\:bg-\[\#F2F4F1\]\/60:hover,
+  & .hover\:bg-\[\#F2F4F1\]\/70:hover,
+  & .hover\:bg-\[\#ECEEEB\]:hover,
+  & .hover\:bg-\[\#E7ECE6\]:hover,
+  & .hover\:bg-\[\#DCE5DA\]:hover,
+  & .hover\:bg-white:hover {
+    background-color: #24302a;
+  }
+
+  & .hover\:bg-\[\#1E5631\]:hover,
+  & .hover\:bg-\[\#003E1C\]:hover,
+  & .hover\:bg-\[\#0E4B2B\]:hover {
+    background-color: #2d7a4c;
+  }
+
+  & .hover\:bg-\[\#FFDAD6\]\/40:hover {
+    background-color: rgba(244, 154, 154, 0.14);
+  }
+
+  /* Primary, Secondary, and Muted Ink */
+  & .text-\[\#191C1B\],
+  & .text-\[\#181816\],
+  & .text-\[\#0F172A\] {
+    color: #e8efea;
+  }
+
+  & .text-\[\#414941\],
+  & .text-\[\#57544D\],
+  & .text-\[\#4B4840\],
+  & .text-\[\#3B3934\],
+  & .text-\[\#475569\],
+  & .text-\[\#334155\] {
+    color: #a7b5ac;
+  }
+
+  & .text-\[\#717970\],
+  & .text-\[\#6B675E\],
+  & .text-\[\#8A857B\] {
+    color: #829187;
+  }
+
+  /* Botanical Sage Accents (AAA readable on dark surfaces) */
+  & .text-\[\#003E1C\],
+  & .text-\[\#0E4B2B\],
+  & .text-\[\#1E5631\] {
+    color: #7dd69a;
+  }
+
+  /* Warm Honey & Coaching Ink */
+  & .text-\[\#4D2600\],
+  & .text-\[\#5C2A12\] {
+    color: #f4d3af;
+  }
+
+  & .text-\[\#4D2600\]\/90 {
+    color: rgba(244, 211, 175, 0.9);
+  }
+
+  & .text-\[\#904D00\],
+  & .text-\[\#9A4319\],
+  & .text-\[\#7C3615\] {
+    color: #eab476;
+  }
+
+  /* Error & Warning Ink */
+  & .text-\[\#BA1A1A\],
+  & .text-\[\#93000A\],
+  & .text-\[\#B91C1C\],
+  & .text-\[\#991B1B\],
+  & .text-\[\#410002\] {
+    color: #f59b9b;
+  }
+
+  /* Legacy Blue Accents (VoiceAudioStudioModal / admin views) */
+  & .text-\[\#1D4ED8\],
+  & .text-\[\#1E40AF\],
+  & .text-\[\#1E3A8A\] {
+    color: #8bb8ff;
+  }
+
+  /* Hover Ink States */
+  & .hover\:text-\[\#191C1B\]:hover {
+    color: #f4f8f5;
+  }
+
+  & .hover\:text-\[\#003E1C\]:hover,
+  & .hover\:text-\[\#0E4B2B\]:hover {
+    color: #9be4b2;
+  }
+
+  & .hover\:text-\[\#BA1A1A\]:hover,
+  & .hover\:text-\[\#7F1D1D\]:hover {
+    color: #ffb4b4;
+  }
+
+  /* Borders & Hairlines */
+  & .border-\[\#C0C9BE\],
+  & .border-\[\#DCE5DA\],
+  & .border-\[\#ECEEEB\],
+  & .border-\[\#E1E3E0\],
+  & .border-\[\#E4E1D8\],
+  & .border-\[\#E2DFD7\],
+  & .border-\[\#DCD8CE\],
+  & .border-\[\#DDE2EA\],
+  & .border-\[\#ECEAE3\],
+  & .border-\[\#B8D9C4\] {
+    border-color: #2b3730;
+  }
+
+  & .border-\[\#F3D5C2\] {
+    border-color: #4a3728;
+  }
+
+  & .border-\[\#C0C9BE\]\/70,
+  & .border-\[\#C0C9BE\]\/80 {
+    border-color: rgba(43, 55, 48, 0.85);
+  }
+
+  & .border-\[\#003E1C\],
+  & .border-\[\#1E5631\],
+  & .border-\[\#0E4B2B\],
+  & .border-\[\#99D4A4\] {
+    border-color: #4aa86c;
+  }
+
+  & .border-\[\#003E1C\]\/40,
+  & .border-\[\#003E1C\]\/50 {
+    border-color: rgba(74, 168, 108, 0.45);
+  }
+
+  & .border-\[\#FECACA\] {
+    border-color: rgba(245, 155, 155, 0.35);
+  }
+
+  & .hover\:border-\[\#003E1C\]:hover,
+  & .hover\:border-\[\#1E5631\]:hover,
+  & .focus\:border-\[\#003E1C\]:focus {
+    border-color: #62bf82;
+  }
+
+  /* Dividers */
+  & .divide-\[\#DCE5DA\] > :not(:last-child),
+  & .divide-\[\#ECEEEB\] > :not(:last-child),
+  & .divide-\[\#E9E6DD\] > :not(:last-child),
+  & .divide-\[\#ECEAE3\] > :not(:last-child) {
+    border-color: #25302a;
+  }
+
+  /* Underlines, Rings, Placeholders, Selection */
+  & .decoration-\[\#003E1C\]\/45 {
+    text-decoration-color: rgba(125, 214, 154, 0.55);
+  }
+
+  & .ring-\[\#003E1C\] {
+    --tw-ring-color: #62bf82;
+  }
+
+  & .accent-\[\#003E1C\] {
+    accent-color: #62bf82;
+  }
+
+  & .placeholder\:text-\[\#717970\]::placeholder {
+    color: #718177;
+  }
+
+  /* Native form inputs inside dark theme */
+  & select,
+  & input,
+  & textarea {
+    color-scheme: dark;
+  }
+}
+
+/* Last Order Café Game compositor-only micro-animations */
+@keyframes cafeCustomerEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cafeTipPop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(1);
+  }
+}
+
+@keyframes cafeSteamRise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scaleX(0.9);
+  }
+  40% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scaleX(1.15);
+  }
+}
+
+@keyframes cafeWrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+}
+
+.cafe-customer-enter {
+  animation: cafeCustomerEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cafe-tip-pop {
+  animation: cafeTipPop 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cafe-steam {
+  animation: cafeSteamRise 2.8s ease-in-out infinite;
+}
+
+.cafe-wrong-shake {
+  animation: cafeWrongShake 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Parlour",
+  "description": "Real-time conversational AI language practice partner with live voice streaming, instant grammar coaching, and phrasebook drills.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

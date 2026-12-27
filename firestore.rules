@@ -1,0 +1,1106 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net (default deny all)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Explicitly lock down /admins collection against all client access
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Reusable hardened global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'lowkenglish@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLanguageCode(code) {
+      return code is string && code.size() == 2 && code in ['bi', 'en', 'es', 'fr', 'ja', 'de', 'it', 'zh'];
+    }
+
+    function isValidSharedVoiceLanguage(code) {
+      return code is string && code.size() == 2 && code in ['en', 'es'];
+    }
+
+    function isValidCefrLevel(level) {
+      return level is string && level.size() == 2 && level in ['A1', 'A2', 'B1', 'B2', 'C1'];
+    }
+
+    function isValidCorrectionMode(mode) {
+      return mode is string && mode.size() >= 6 && mode.size() <= 20 && mode in ['gentle', 'detailed', 'immersive'];
+    }
+
+    function isValidCategory(category) {
+      return category is string && category.size() >= 6 && category.size() <= 20 && category in ['Cotidiano', 'Viajes', 'Trabajo', 'Social'];
+    }
+
+    function isValidManualAudioCategory(category) {
+      return category is string && category.size() >= 12 && category.size() <= 30 &&
+        category in ['phoneme-drill', 'phoneme-word', 'phoneme-pair', 'scenario-opening', 'scenario-line', 'phrasal-verb', 'phrasal-example'];
+    }
+
+    function isValidGeminiVoice(voice) {
+      return voice is string && voice.size() >= 4 && voice.size() <= 20 &&
+        voice in ['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr'];
+    }
+
+    function isValidVoiceAccent(accent) {
+      return accent is string && accent.size() == 5 &&
+        accent in ['en-US', 'en-GB', 'es-MX', 'es-ES'];
+    }
+
+    function isValidVoiceEngineMode(mode) {
+      return mode is string && mode.size() >= 6 && mode.size() <= 20 &&
+        mode in ['hybrid', 'manual-device', 'manual-only'];
+    }
+
+    function isValidVoiceTone(tone) {
+      return tone is string && tone.size() >= 4 && tone.size() <= 10 &&
+        tone in ['female', 'male'];
+    }
+
+    function isValidPhrasalStructure(structure) {
+      return structure is string && structure.size() >= 9 && structure.size() <= 20 &&
+        structure in ['Separable', 'Inseparable', '3 palabras'];
+    }
+
+    function hasOwnerProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.userId == request.auth.uid;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'preferredLanguage',
+          'preferredLevel',
+          'preferredCorrectionMode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'preferredLanguage',
+          'preferredLevel',
+          'preferredCorrectionMode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isValidLanguageCode(data.preferredLanguage) &&
+        isValidCefrLevel(data.preferredLevel) &&
+        isValidCorrectionMode(data.preferredCorrectionMode) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PhraseEntry
+    function isValidPhraseEntry(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'language',
+          'term',
+          'translation',
+          'example',
+          'contextTitle',
+          'mastered',
+          'savedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'language',
+          'term',
+          'translation',
+          'phonetic',
+          'example',
+          'contextTitle',
+          'mastered',
+          'savedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        isValidLanguageCode(data.language) &&
+        data.term is string && data.term.size() >= 1 && data.term.size() <= 300 &&
+        data.translation is string && data.translation.size() >= 1 && data.translation.size() <= 300 &&
+        (!('phonetic' in data) || (data.phonetic is string && data.phonetic.size() <= 300)) &&
+        data.example is string && data.example.size() >= 1 && data.example.size() <= 500 &&
+        data.contextTitle is string && data.contextTitle.size() >= 1 && data.contextTitle.size() <= 120 &&
+        data.mastered is bool &&
+        data.savedAt is string && data.savedAt.size() >= 10 && data.savedAt.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PracticeSession
+    function isValidPracticeSession(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'dateIso',
+          'language',
+          'level',
+          'scenarioTitle',
+          'durationSeconds',
+          'learnerTurns',
+          'goalsCompleted',
+          'goalsTotal',
+          'reviewSummary',
+          'takeaways',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'dateIso',
+          'language',
+          'level',
+          'scenarioTitle',
+          'durationSeconds',
+          'learnerTurns',
+          'goalsCompleted',
+          'goalsTotal',
+          'reviewSummary',
+          'takeaways',
+          'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.dateIso is string && data.dateIso.size() >= 10 && data.dateIso.size() <= 40 &&
+        isValidLanguageCode(data.language) &&
+        isValidCefrLevel(data.level) &&
+        data.scenarioTitle is string && data.scenarioTitle.size() >= 1 && data.scenarioTitle.size() <= 120 &&
+        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 14400 &&
+        data.learnerTurns is number && data.learnerTurns >= 0 && data.learnerTurns <= 500 &&
+        data.goalsCompleted is number && data.goalsCompleted >= 0 && data.goalsCompleted <= 10 &&
+        data.goalsTotal is number && data.goalsTotal >= 0 && data.goalsTotal <= 10 &&
+        data.reviewSummary is string && data.reviewSummary.size() >= 1 && data.reviewSummary.size() <= 1000 &&
+        data.takeaways is list && data.takeaways.size() <= 8 &&
+        (data.takeaways.size() == 0 || (
+          data.takeaways[0] is map &&
+          data.takeaways[0].keys().hasAll(['point', 'example']) &&
+          data.takeaways[0].keys().hasOnly(['point', 'example']) &&
+          data.takeaways[0].point is string && data.takeaways[0].point.size() >= 1 && data.takeaways[0].point.size() <= 300 &&
+          data.takeaways[0].example is string && data.takeaways[0].example.size() >= 1 && data.takeaways[0].example.size() <= 300
+        )) &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: CustomScenario
+    function isValidCustomScenario(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'title',
+          'category',
+          'recommendedLevel',
+          'estimatedMinutes',
+          'summary',
+          'settingPrompt',
+          'partnerPersona',
+          'imageUrl',
+          'goalLabels',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'title',
+          'category',
+          'recommendedLevel',
+          'estimatedMinutes',
+          'summary',
+          'settingPrompt',
+          'partnerPersona',
+          'imageUrl',
+          'goalLabels',
+          'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidCategory(data.category) &&
+        isValidCefrLevel(data.recommendedLevel) &&
+        data.estimatedMinutes is number && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 60 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600 &&
+        data.settingPrompt is string && data.settingPrompt.size() >= 1 && data.settingPrompt.size() <= 600 &&
+        data.partnerPersona is string && data.partnerPersona.size() >= 1 && data.partnerPersona.size() <= 80 &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 300 &&
+        data.goalLabels is list && data.goalLabels.size() >= 1 && data.goalLabels.size() <= 6 &&
+        data.goalLabels[0] is string && data.goalLabels[0].size() >= 1 && data.goalLabels[0].size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: PhrasalMastery
+    function isValidPhrasalMastery(data, userId, phrasalId) {
+      return data.keys().hasAll([
+          'userId',
+          'phrasalId',
+          'mastered',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'phrasalId',
+          'mastered',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        isValidId(data.phrasalId) &&
+        data.phrasalId == phrasalId &&
+        data.mastered is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ShadowingAttempt
+    function isValidShadowingAttempt(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'drillId',
+          'drillTitle',
+          'targetText',
+          'overallScore',
+          'pronunciationScore',
+          'rhythmScore',
+          'accuracyScore',
+          'recordedAt',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'drillId',
+          'drillTitle',
+          'targetText',
+          'overallScore',
+          'pronunciationScore',
+          'rhythmScore',
+          'accuracyScore',
+          'recordedAt',
+          'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.drillId is string && data.drillId.size() >= 1 && data.drillId.size() <= 128 &&
+        data.drillTitle is string && data.drillTitle.size() >= 1 && data.drillTitle.size() <= 160 &&
+        data.targetText is string && data.targetText.size() >= 1 && data.targetText.size() <= 500 &&
+        data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100 &&
+        data.pronunciationScore is number && data.pronunciationScore >= 0 && data.pronunciationScore <= 100 &&
+        data.rhythmScore is number && data.rhythmScore >= 0 && data.rhythmScore <= 100 &&
+        data.accuracyScore is number && data.accuracyScore >= 0 && data.accuracyScore <= 100 &&
+        data.recordedAt is string && data.recordedAt.size() >= 10 && data.recordedAt.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: PhonemeMastery
+    function isValidPhonemeMastery(data, userId, phonemeId) {
+      return data.keys().hasAll([
+          'userId',
+          'phonemeId',
+          'mastered',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'phonemeId',
+          'mastered',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        isValidId(data.phonemeId) &&
+        data.phonemeId == phonemeId &&
+        data.mastered is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: EarTrainerStats
+    function isValidEarTrainerStats(data, userId, statsId) {
+      return data.keys().hasAll([
+          'userId',
+          'statsId',
+          'totalAnswered',
+          'totalCorrect',
+          'bestStreak',
+          'completedRounds',
+          'missesByPairId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'statsId',
+          'totalAnswered',
+          'totalCorrect',
+          'bestStreak',
+          'completedRounds',
+          'missesByPairId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        isValidId(data.statsId) &&
+        data.statsId == statsId &&
+        statsId == 'lifetime' &&
+        data.totalAnswered is number && data.totalAnswered >= 0 && data.totalAnswered <= 1000000 &&
+        data.totalCorrect is number && data.totalCorrect >= 0 && data.totalCorrect <= data.totalAnswered &&
+        data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 10000 &&
+        data.completedRounds is number && data.completedRounds >= 0 && data.completedRounds <= 100000 &&
+        data.missesByPairId is map && data.missesByPairId.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SharedAudioMeta
+    function isValidSharedAudioMeta(data, clipId) {
+      return data.keys().hasAll([
+          'clipId',
+          'recordKey',
+          'slotKey',
+          'voiceScope',
+          'category',
+          'label',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clipId',
+          'recordKey',
+          'slotKey',
+          'voiceScope',
+          'category',
+          'label',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'durationSeconds',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.clipId) &&
+        data.clipId == clipId &&
+        data.recordKey is string && data.recordKey.size() >= 1 && data.recordKey.size() <= 240 &&
+        data.slotKey is string && data.slotKey.size() >= 1 && data.slotKey.size() <= 160 &&
+        data.voiceScope is string && data.voiceScope.size() >= 1 && data.voiceScope.size() <= 80 &&
+        isValidManualAudioCategory(data.category) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 160 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+        data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 563200 &&
+        (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 600)) &&
+        data.isPublic is bool && data.isPublic == true &&
+        isValidId(data.publishedBy) &&
+        data.publishedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SharedAudioData
+    function isValidSharedAudioData(data, clipId) {
+      return data.keys().hasAll([
+          'clipId',
+          'audioBase64',
+          'mimeType',
+          'sizeBytes',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clipId',
+          'audioBase64',
+          'mimeType',
+          'sizeBytes',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.clipId) &&
+        data.clipId == clipId &&
+        data.audioBase64 is string && data.audioBase64.size() >= 1 && data.audioBase64.size() <= 760000 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+        data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 563200 &&
+        data.isPublic is bool && data.isPublic == true &&
+        isValidId(data.publishedBy) &&
+        data.publishedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SharedVoiceProfile
+    function isValidSharedVoiceProfile(data, voiceId) {
+      return data.keys().hasAll([
+          'voiceId',
+          'apiVoiceName',
+          'language',
+          'accent',
+          'engineMode',
+          'label',
+          'shortLabel',
+          'description',
+          'tone',
+          'stylePrompt',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'voiceId',
+          'apiVoiceName',
+          'language',
+          'accent',
+          'engineMode',
+          'label',
+          'shortLabel',
+          'description',
+          'tone',
+          'stylePrompt',
+          'deviceVoiceName',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.voiceId) &&
+        data.voiceId == voiceId &&
+        isValidGeminiVoice(data.apiVoiceName) &&
+        isValidSharedVoiceLanguage(data.language) &&
+        isValidVoiceAccent(data.accent) &&
+        isValidVoiceEngineMode(data.engineMode) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.shortLabel is string && data.shortLabel.size() >= 1 && data.shortLabel.size() <= 60 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 200 &&
+        isValidVoiceTone(data.tone) &&
+        data.stylePrompt is string && data.stylePrompt.size() >= 1 && data.stylePrompt.size() <= 400 &&
+        (!('deviceVoiceName' in data) || (data.deviceVoiceName is string && data.deviceVoiceName.size() <= 120)) &&
+        data.isPublic is bool && data.isPublic == true &&
+        isValidId(data.publishedBy) &&
+        data.publishedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SharedScenarioVoice
+    function isValidSharedScenarioVoice(data, scenarioId) {
+      return data.keys().hasAll([
+          'scenarioId',
+          'voiceId',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'scenarioId',
+          'voiceId',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.scenarioId) &&
+        data.scenarioId == scenarioId &&
+        isValidId(data.voiceId) &&
+        data.isPublic is bool && data.isPublic == true &&
+        isValidId(data.publishedBy) &&
+        data.publishedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SharedPhrasalVerb
+    function isValidSharedPhrasalVerb(data, phrasalId) {
+      return data.keys().hasAll([
+          'phrasalId',
+          'verb',
+          'meaningEs',
+          'category',
+          'level',
+          'structure',
+          'exampleEn',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'phrasalId',
+          'verb',
+          'ipa',
+          'meaningEs',
+          'category',
+          'level',
+          'structure',
+          'exampleEn',
+          'exampleEs',
+          'tipEs',
+          'isPublic',
+          'publishedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.phrasalId) &&
+        data.phrasalId == phrasalId &&
+        data.verb is string && data.verb.size() >= 1 && data.verb.size() <= 120 &&
+        (!('ipa' in data) || (data.ipa is string && data.ipa.size() <= 120)) &&
+        data.meaningEs is string && data.meaningEs.size() >= 1 && data.meaningEs.size() <= 240 &&
+        isValidCategory(data.category) &&
+        isValidCefrLevel(data.level) &&
+        isValidPhrasalStructure(data.structure) &&
+        data.exampleEn is string && data.exampleEn.size() >= 1 && data.exampleEn.size() <= 400 &&
+        (!('exampleEs' in data) || (data.exampleEs is string && data.exampleEs.size() <= 400)) &&
+        (!('tipEs' in data) || (data.tipEs is string && data.tipEs.size() <= 300)) &&
+        data.isPublic is bool && data.isPublic == true &&
+        isValidId(data.publishedBy) &&
+        data.publishedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update learning preferences or display name
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'preferredLanguage',
+            'preferredLevel',
+            'preferredCorrectionMode',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // Subcollection: /users/{userId}/phrases/{phraseId}
+      match /phrases/{phraseId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(phraseId) && isOwner(userId) &&
+          existing().userId == request.auth.uid && hasOwnerProfile(userId);
+
+        allow list: if isVerified() && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phraseId) &&
+          isOwner(userId) &&
+          isValidPhraseEntry(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phraseId) &&
+          isOwner(userId) &&
+          isValidPhraseEntry(incoming(), userId) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId) &&
+          (
+            // Action: Toggle mastery status
+            incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'updatedAt']) ||
+            // Action: Update phrase details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'translation',
+              'phonetic',
+              'example',
+              'contextTitle',
+              'mastered',
+              'savedAt',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phraseId) &&
+          isOwner(userId) &&
+          existing().userId == request.auth.uid &&
+          hasOwnerProfile(userId);
+      }
+
+      // Subcollection: /users/{userId}/sessions/{sessionId}
+      match /sessions/{sessionId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(sessionId) && isOwner(userId) &&
+          existing().userId == request.auth.uid && hasOwnerProfile(userId);
+
+        allow list: if isVerified() && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          isValidPracticeSession(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          hasOwnerProfile(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          existing().userId == request.auth.uid &&
+          hasOwnerProfile(userId);
+      }
+
+      // Subcollection: /users/{userId}/customScenarios/{scenarioId}
+      match /customScenarios/{scenarioId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(scenarioId) && isOwner(userId) &&
+          existing().userId == request.auth.uid && hasOwnerProfile(userId);
+
+        allow list: if isVerified() && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(scenarioId) &&
+          isOwner(userId) &&
+          isValidCustomScenario(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          hasOwnerProfile(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(scenarioId) &&
+          isOwner(userId) &&
+          existing().userId == request.auth.uid &&
+          hasOwnerProfile(userId);
+      }
+
+      // Subcollection: /users/{userId}/phrasalMastery/{phrasalId}
+      match /phrasalMastery/{phrasalId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(phrasalId) && isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid) && hasOwnerProfile(userId);
+
+        allow list: if isVerified() && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phrasalId) &&
+          isOwner(userId) &&
+          isValidPhrasalMastery(incoming(), userId, phrasalId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phrasalId) &&
+          isOwner(userId) &&
+          isValidPhrasalMastery(incoming(), userId, phrasalId) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().phrasalId == existing().phrasalId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId) &&
+          (
+            // Action: Toggle phrasal verb mastery flag
+            incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phrasalId) &&
+          isOwner(userId) &&
+          existing().userId == request.auth.uid &&
+          hasOwnerProfile(userId);
+      }
+
+      // Subcollection: /users/{userId}/shadowingAttempts/{attemptId}
+      match /shadowingAttempts/{attemptId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(attemptId) && isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid) && hasOwnerProfile(userId);
+
+        allow list: if isVerified() && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(attemptId) &&
+          isOwner(userId) &&
+          isValidShadowingAttempt(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          hasOwnerProfile(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(attemptId) &&
+          isOwner(userId) &&
+          existing().userId == request.auth.uid &&
+          hasOwnerProfile(userId);
+      }
+
+      // Subcollection: /users/{userId}/phonemeMastery/{phonemeId}
+      match /phonemeMastery/{phonemeId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(phonemeId) && isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid) && hasOwnerProfile(userId);
+
+        allow list: if isVerified() && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phonemeId) &&
+          isOwner(userId) &&
+          isValidPhonemeMastery(incoming(), userId, phonemeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phonemeId) &&
+          isOwner(userId) &&
+          isValidPhonemeMastery(incoming(), userId, phonemeId) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().phonemeId == existing().phonemeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId) &&
+          (
+            // Action: Toggle IPA phoneme mastery flag
+            incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(phonemeId) &&
+          isOwner(userId) &&
+          existing().userId == request.auth.uid &&
+          hasOwnerProfile(userId);
+      }
+
+      // Subcollection: /users/{userId}/earTrainerStats/{statsId}
+      match /earTrainerStats/{statsId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(statsId) && statsId == 'lifetime' && isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid) && hasOwnerProfile(userId);
+
+        allow list: if isVerified() && isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(statsId) &&
+          isOwner(userId) &&
+          isValidEarTrainerStats(incoming(), userId, statsId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(statsId) &&
+          isOwner(userId) &&
+          isValidEarTrainerStats(incoming(), userId, statsId) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().statsId == existing().statsId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasOwnerProfile(userId) &&
+          (
+            // Action: Update lifetime Ear Trainer statistics
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalAnswered',
+              'totalCorrect',
+              'bestStreak',
+              'completedRounds',
+              'missesByPairId',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(statsId) &&
+          isOwner(userId) &&
+          existing().userId == request.auth.uid &&
+          hasOwnerProfile(userId);
+      }
+    }
+
+    // Collection: /sharedAudioMeta/{clipId} (Public read where isPublic == true, Admin-only atomic write)
+    match /sharedAudioMeta/{clipId} {
+      allow get: if isValidId(clipId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(clipId) &&
+        isValidSharedAudioMeta(incoming(), clipId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/sharedAudioData/$(clipId));
+
+      allow update: if isVerified() &&
+        isValidId(clipId) &&
+        isValidSharedAudioMeta(incoming(), clipId) &&
+        incoming().clipId == existing().clipId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Replace published audio clip metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'recordKey',
+            'slotKey',
+            'voiceScope',
+            'category',
+            'label',
+            'fileName',
+            'mimeType',
+            'sizeBytes',
+            'durationSeconds',
+            'isPublic',
+            'publishedBy',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/sharedAudioData/$(clipId));
+
+      allow delete: if isVerified() &&
+        isValidId(clipId) &&
+        isAdmin() &&
+        !existsAfter(/databases/$(database)/documents/sharedAudioData/$(clipId));
+    }
+
+    // Collection: /sharedAudioData/{clipId} (Public get-only by clipId, no list, Admin-only atomic write)
+    match /sharedAudioData/{clipId} {
+      allow get: if isValidId(clipId) && (resource == null || existing().isPublic == true);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(clipId) &&
+        isValidSharedAudioData(incoming(), clipId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/sharedAudioMeta/$(clipId));
+
+      allow update: if isVerified() &&
+        isValidId(clipId) &&
+        isValidSharedAudioData(incoming(), clipId) &&
+        incoming().clipId == existing().clipId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Replace published audio Base64 payload
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'audioBase64',
+            'mimeType',
+            'sizeBytes',
+            'isPublic',
+            'publishedBy',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/sharedAudioMeta/$(clipId));
+
+      allow delete: if isVerified() &&
+        isValidId(clipId) &&
+        isAdmin() &&
+        !existsAfter(/databases/$(database)/documents/sharedAudioMeta/$(clipId));
+    }
+
+    // Collection: /sharedVoices/{voiceId} (Public read where isPublic == true, Admin-only write)
+    match /sharedVoices/{voiceId} {
+      allow get: if isValidId(voiceId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(voiceId) &&
+        isValidSharedVoiceProfile(incoming(), voiceId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerified() &&
+        isValidId(voiceId) &&
+        isValidSharedVoiceProfile(incoming(), voiceId) &&
+        incoming().voiceId == existing().voiceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update published shared voice profile
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'apiVoiceName',
+            'language',
+            'accent',
+            'engineMode',
+            'label',
+            'shortLabel',
+            'description',
+            'tone',
+            'stylePrompt',
+            'deviceVoiceName',
+            'isPublic',
+            'publishedBy',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isVerified() &&
+        isValidId(voiceId) &&
+        isAdmin();
+    }
+
+    // Collection: /sharedScenarioVoices/{scenarioId} (Public read where isPublic == true, Admin-only write)
+    match /sharedScenarioVoices/{scenarioId} {
+      allow get: if isValidId(scenarioId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(scenarioId) &&
+        isValidSharedScenarioVoice(incoming(), scenarioId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerified() &&
+        isValidId(scenarioId) &&
+        isValidSharedScenarioVoice(incoming(), scenarioId) &&
+        incoming().scenarioId == existing().scenarioId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update published scenario voice assignment
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'voiceId',
+            'isPublic',
+            'publishedBy',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isVerified() &&
+        isValidId(scenarioId) &&
+        isAdmin();
+    }
+
+    // Collection: /sharedPhrasalVerbs/{phrasalId} (Public read where isPublic == true, Admin-only write)
+    match /sharedPhrasalVerbs/{phrasalId} {
+      allow get: if isValidId(phrasalId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(phrasalId) &&
+        isValidSharedPhrasalVerb(incoming(), phrasalId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerified() &&
+        isValidId(phrasalId) &&
+        isValidSharedPhrasalVerb(incoming(), phrasalId) &&
+        incoming().phrasalId == existing().phrasalId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update published shared phrasal verb entry
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'verb',
+            'ipa',
+            'meaningEs',
+            'category',
+            'level',
+            'structure',
+            'exampleEn',
+            'exampleEs',
+            'tipEs',
+            'isPublic',
+            'publishedBy',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isVerified() &&
+        isValidId(phrasalId) &&
+        isAdmin();
+    }
+  }
+}
